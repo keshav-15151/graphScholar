@@ -12,6 +12,11 @@ class PaperResponse(BaseModel):
     id: int
     title: str
     year: int
+
+
+class PaperUploadResponse(PaperResponse):
+    total_pages: int
+    chunk_count: int
     
 class PaperUpdate(BaseModel):
     title: str = Field(min_length=1, max_length=255)
