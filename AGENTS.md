@@ -13,47 +13,38 @@ Build a low-cost, production-oriented GraphRAG research assistant for an SDE / A
 - Report actual test results, failures, skipped checks and remaining limitations. Never invent benchmarks or claim unrun tests passed.
 
 ## Current handoff (2026-12-06)
-- Windows / PowerShell; project uses `.venv`. Use the existing Python environment; do not upgrade Python without a reason.
-- Existing backend: FastAPI, PostgreSQL, SQLAlchemy, psycopg, Pydantic, Uvicorn, python-dotenv.
-- Last reported Git commit: `3e9ea7d` — Add PostgreSQL integration and paper CRUD APIs. Branch `main` was synced with `origin/main` before recent local changes.
-- Existing files: `backend/main.py`, `backend/models.py`, `backend/schemas.py`, `backend/database.py`, `backend/test_db.py`, `backend/__init__.py`, `requirements.txt`, `.gitignore`, `.env`, `data/`.
-- Paper CRUD and year filtering are implemented. Server and Swagger were reported working.
-- `Paper` has integer `id`, required `title` (max 255 characters), required `year`.
-- `PaperChunk` was recently added with `id`, `paper_id`, `page_number`, `chunk_index`, `content`, a foreign key with delete cascade, and uniqueness on `(paper_id, page_number, chunk_index)`. Relationship uses delete-orphan cascade. User reported successful table creation and model verification. Inspect actual code and schema before relying on this.
-- `requirements.txt` was previously untracked; verify current status. `pypdf` and `python-multipart` are listed; import verification remains pending.
-- PDF upload, Neo4j, embeddings, retrieval, LLM integration, evaluation and UI have not yet been implemented according to the handoff.
+
+- Milestones 1 through 4 are complete. The PDF ingestion implementation is in commit `b291c03` (`Add PDF ingestion with page-aware text chunking`).
+- Windows / PowerShell with Python 3.11 in `.venv`. Runtime dependencies are in `requirements.txt`; test dependencies are in `requirements-dev.txt`.
+- FastAPI and Pydantic handle HTTP and validation. SQLAlchemy and psycopg connect to PostgreSQL, the source of truth for paper metadata and extracted chunks. Existing paper CRUD and year filtering are supported.
+- `PaperChunk` keeps 1-based PDF page numbers and 0-based per-page chunk indices. PostgreSQL enforces unique positions per paper and cascades paper deletes.
+- `POST /papers/upload` accepts multipart file, title, and year. The standalone `backend/ingestion.py` uses pypdf for extraction and deterministic overlapping chunks. One transaction saves the paper and its chunks. Defaults are 10 MiB, 200 pages, 1,000,000 extracted characters, 1,000-character chunks, and 150-character overlap. See README for configuration, multipart parsing limits, OCR limitations, and duplicate behavior.
+- Verification recorded at milestone approval: 32 tests passed against isolated PostgreSQL, with two dependency deprecation warnings. Coverage includes validation, rollback, CRUD, delete cascades, and a PostgreSQL primary-key sequence collision. The sequence collision logs the failing stage, SQLSTATE, and known constraint while returning a generic HTTP error. The user confirmed the Swagger retry passed; an isolated run of the same PDF returned HTTP 201 with 11 pages and 53 chunks.
+- Test setup requires an explicit dedicated PostgreSQL URL and checks its identity before writes. See README for setup and commands.
+
+## Next milestone: Neo4j integration
+
+- Inspect the repository first and propose the connectivity and schema setup before substantial edits. Discuss the local Neo4j setup and driver dependency as part of that plan.
+- Verify a configurable connection to a local Neo4j instance, then add repeatable setup for the initial constraints and indexes supported by the chosen version.
+- Keep PostgreSQL authoritative. Graph construction, synchronization, embeddings, retrieval, LLM integration, evaluation, and UI follow in later milestones.
+- Acceptance criteria: verify connectivity, confirm initial constraints and indexes, and show that rerunning setup succeeds. Use an isolated Neo4j test database and preserve the existing PostgreSQL APIs.
 
 ## Target architecture
-- FastAPI + Pydantic: API and validation.
-- PostgreSQL + SQLAlchemy: canonical paper metadata and page-aware extracted chunks.
-- Neo4j: knowledge graph, full-text search and vector index; avoid a separate vector database unless justified.
-- Sentence Transformers: local embeddings; choose a lightweight model and record its version and vector dimension.
-- Configurable low-cost LLM: structured extraction and grounded answer generation; no hardcoded credentials.
-- Streamlit: lightweight research interface after backend and evaluation are stable.
-- pytest + HTTPX: automated tests; isolate test data from the development database.
 
-## Immediate milestone: PDF ingestion
-First inspect the repo and propose the implementation; wait for approval before substantial edits.
-
-Implement `POST /papers/upload` accepting multipart fields `file`, `title`, `year`. Keep existing CRUD response formats unchanged. Prefer a small dedicated ingestion module over placing parsing logic entirely in `main.py`.
-
-Requirements:
-- Validate title/year consistently with existing schemas; reject empty, oversized, malformed, encrypted or unsupported PDFs with clear client errors. Use a configurable size limit (suggested initial default: 10 MiB), bounded reads, PDF signature checking and actual parser validation. Do not trust filename or MIME alone.
-- Extract text with `pypdf`, retaining original 1-based PDF page numbers. Handle empty pages; reject documents with no extractable text and explain that OCR is not supported yet. Avoid claiming perfect extraction of complex layouts.
-- Normalize text conservatively and split per page into deterministic overlapping chunks. Suggested initial defaults: 1000 characters with 150 characters overlap; use sensible boundaries where practical. Keep chunk indices consistently 0-based within each page and validate overlap is smaller than chunk size. These are initial choices, not tuned values.
-- Save paper and chunks atomically in one SQLAlchemy transaction; flush to obtain the paper ID, commit once, roll back on failure. Do not persist partial uploads.
-- Return HTTP 201 and a dedicated response containing paper ID, title, year, total PDF pages and chunk count. Preserve page provenance for later citations.
-- Do not store original PDFs by default; document this limitation. Do not silently overwrite existing papers. Duplicate-document detection can be a later milestone; document current behavior.
-- Avoid blocking the async event loop with synchronous parsing or database operations; use a synchronous route or appropriate offloading. Close upload resources.
-- Add focused unit tests for chunking and extraction plus integration tests for valid upload, invalid PDF, invalid metadata, no extractable text, size limits, rollback and existing CRUD compatibility. Use generated/synthetic fixtures where possible.
-- Verify deleting a paper removes its chunks. Do not run destructive tests against the user's existing data.
+- FastAPI + Pydantic for API and validation.
+- PostgreSQL + SQLAlchemy for canonical paper metadata and page-aware extracted chunks.
+- Neo4j for the knowledge graph, full-text search, and vector indexing.
+- Sentence Transformers for local embeddings. Record the model version and vector dimension.
+- Configurable low-cost LLM for structured extraction and grounded answers.
+- Streamlit for the research interface after backend and evaluation are stable.
+- pytest + HTTPX for automated testing with isolated database state.
 
 ## Roadmap (implement sequentially)
-1. Project setup and Git — reported complete.
-2. PostgreSQL and paper CRUD — reported complete.
-3. PaperChunk model — reported complete locally; verify Git and schema.
-4. PDF ingestion and chunking — next.
-5. Neo4j connectivity, constraints and indexes.
+1. Project setup and Git — complete.
+2. PostgreSQL and paper CRUD — complete.
+3. PaperChunk model — complete.
+4. PDF ingestion and chunking — complete.
+5. Neo4j connectivity, constraints and indexes — next.
 6. Idempotent graph construction: Paper, Chunk, Author, Concept, Method, Finding; relationships such as HAS_CHUNK, AUTHORED_BY, CITES, MENTIONS, USES, REPORTS. Only create relationships supported by evidence; retain source chunk provenance. Use stable identifiers, parameterized Cypher and explicit sync/retry behavior between PostgreSQL and Neo4j. Do not assume distributed atomicity.
 7. Local embeddings and Neo4j vector indexing; batch, cache and track model/version.
 8. Vector-only and hybrid (vector + full-text) retrieval; establish baseline first.
@@ -81,7 +72,4 @@ python -m uvicorn backend.main:app --reload
 ```
 Swagger: http://127.0.0.1:8000/docs
 
-After automated tests are configured, run `python -m pytest -q` using an isolated test database where applicable. Do not assume pytest is installed yet. Check Git diff and report changed files before suggesting a commit message.
-
-## First session with Codex
-Inspect repository files and Git status without modifying anything. Summarize verified progress, discrepancies from this handoff, any blockers and a concrete plan for milestone 4. Wait for developer approval before implementing. Do not restart the project from scratch.
+Run `python -m pytest -q` in `.venv` after configuring the isolated PostgreSQL test database as described in README. To run only the ingestion unit tests, use `python -m pytest -q tests/test_ingestion.py`.
