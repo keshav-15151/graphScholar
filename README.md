@@ -40,7 +40,25 @@ Run these commands from the repository root with your existing PostgreSQL config
 5. Run **GET /papers/{paper_id}** using that ID. Expect HTTP 200 with the paper's ID, title, and year. The successful upload creates a record in the database used by this server.
 6. Retry the upload with a plain-text file or year `0`. Expect HTTP 422.
 
+## Local Neo4j setup
+
+Install the runtime requirements and start Neo4j Desktop. Configure `NEO4J_URI` (for example `bolt://localhost:7687`), `NEO4J_USERNAME`, `NEO4J_PASSWORD`, and `NEO4J_DATABASE` in your local environment or ignored `.env`. Use the database name inside the instance, typically `neo4j`.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.graph_database
+.\.venv\Scripts\python.exe -m backend.graph_schema
+```
+
+The first command verifies connectivity and runs a query against the selected database. The second creates uniqueness constraints on `Paper.paper_id` and `Chunk.chunk_id` and a range index on `Chunk.paper_id` for finding chunks by paper. Each statement commits separately. Rerun the command after resolving any conflicting schema or duplicate IDs. The API continues to use PostgreSQL independently. Graph population is a later milestone.
+
 ## Run tests
+
+Neo4j integration tests require a dedicated local database named `graphscholar-test` on the configured instance. On the local Enterprise instance, create it once using ``CREATE DATABASE `graphscholar-test` IF NOT EXISTS WAIT`` in the system database. The test user needs schema privileges and visibility of both databases. Tests leave the schema in place and roll back synthetic node writes. Without the explicit test database setting the integration test skips.
+
+```powershell
+$env:GRAPHSCHOLAR_NEO4J_TEST_DATABASE = 'graphscholar-test'
+.\.venv\Scripts\python.exe -m pytest -q tests/test_graph_database.py tests/test_graph_schema.py
+```
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
