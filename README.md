@@ -49,7 +49,17 @@ Install the runtime requirements and start Neo4j Desktop. Configure `NEO4J_URI` 
 .\.venv\Scripts\python.exe -m backend.graph_schema
 ```
 
-The first command verifies connectivity and runs a query against the selected database. The second creates uniqueness constraints on `Paper.paper_id` and `Chunk.chunk_id` and a range index on `Chunk.paper_id` for finding chunks by paper. Each statement commits separately. Rerun the command after resolving any conflicting schema or duplicate IDs. The API continues to use PostgreSQL independently. Graph population is a later milestone.
+The first command verifies connectivity and runs a query against the selected database. The second creates uniqueness constraints on `Paper.paper_id` and `Chunk.chunk_id` and a range index on `Chunk.paper_id` for finding chunks by paper. Each statement commits separately. Rerun the command after resolving any conflicting schema or duplicate IDs. The API continues to use PostgreSQL independently. Use the manual sync command below to populate Neo4j.
+
+## Sync one paper
+
+After schema setup, find the numeric ID through `GET /papers` and substitute it for 7 below.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.graph_sync --paper-id 7
+```
+
+The command reads one PostgreSQL snapshot and upserts the paper, its chunks and their HAS_CHUNK links in one Neo4j transaction. Rerun after a failure or metadata change. PostgreSQL stays authoritative. This manual command does not propagate deletions or remove stale graph records.
 
 ## Run tests
 

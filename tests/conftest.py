@@ -104,3 +104,30 @@ def api(test_engine):
         finally:
             app.dependency_overrides.pop(get_db)
             transaction.rollback()
+
+
+@pytest.fixture
+def isolated_graph():
+    from backend.graph_database import GraphConfig, verify_connection
+
+    database = os.getenv("GRAPHSCHOLAR_NEO4J_TEST_DATABASE")
+    if not database:
+        pytest.skip("Set GRAPHSCHOLAR_NEO4J_TEST_DATABASE to run Neo4j integration tests")
+    config = GraphConfig.from_environment()
+    if database != "graphscholar-test" or database == config.database.lower():
+        pytest.fail("A separate graphscholar-test database is required")
+    with config.open_driver() as driver:
+        verify_connection(driver, database)
+        with driver.session(database="system") as session:
+            identities = session.run(
+                "SHOW DATABASES YIELD name, aliases, currentStatus "
+                "WHERE currentStatus = 'online' RETURN name, aliases"
+            ).data()
+        names = {
+            alias.lower(): row["name"]
+            for row in identities
+            for alias in [row["name"], *row["aliases"]]
+        }
+        assert names.get(database) == database
+        assert names.get(config.database.lower()) not in (None, database)
+        yield driver, database
