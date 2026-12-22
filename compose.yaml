@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: graphscholar
+      POSTGRES_USER: graphscholar
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a separate Compose password}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "graphscholar"]
+      interval: 5s
+      retries: 30
+  neo4j:
+    image: neo4j:5.26-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?Set a separate Neo4j password}
+    volumes:
+      - graph_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:7474 || exit 1"]
+      interval: 5s
+      retries: 40
+  api:
+    build: .
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: graphscholar
+      DB_NAME: graphscholar
+      DB_PASSWORD: ${DB_PASSWORD}
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USERNAME: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD}
+      NEO4J_DATABASE: neo4j
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        python -c 'from backend.database import engine; from backend.models import Base; Base.metadata.create_all(engine)'
+        python -m backend.graph_schema
+        exec python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "127.0.0.1:8000:8000"
+  ui:
+    build: .
+    environment:
+      GS_API_URL: http://api:8000
+    command: ["python", "-m", "streamlit", "run", "frontend.py", "--server.address=0.0.0.0", "--server.headless=true", "--browser.gatherUsageStats=false"]
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on: [api]
+  llm:
+    profiles: ["answers"]
+    image: ghcr.io/ggml-org/llama.cpp:server
+    network_mode: service:api
+    volumes:
+      - ./models:/models:ro
+    command: ["-m", "/models/qwen.gguf", "--port", "8091", "--host", "127.0.0.1", "-c", "4096", "-np", "1", "--alias", "graphscholar"]
+volumes:
+  postgres_data:
+  graph_data:

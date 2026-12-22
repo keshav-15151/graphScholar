@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from backend.database import get_db
+from backend.research import router
 from backend.ingestion import IngestionLimits, InvalidPdf, PdfLimitExceeded, extract_pdf
 from backend.models import Paper, PaperChunk
 from backend.schemas import PaperCreate, PaperResponse, PaperUpdate, PaperUploadResponse
 
 
 app = FastAPI()
+app.include_router(router)
 ingestion_limits = IngestionLimits.from_environment()
 logger = logging.getLogger(__name__)
 

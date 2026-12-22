@@ -6,6 +6,8 @@ fastapi==0.141.1
 h11==0.16.0
 idna==3.19
 neo4j==6.4.1
+numpy==2.4.6
+onnxruntime==1.32.0
 psycopg==3.3.6
 psycopg-binary==3.3.6
 pydantic==2.13.5
@@ -16,6 +18,9 @@ python-multipart==0.0.32
 pytz==2026.6
 SQLAlchemy==2.1.4
 starlette==1.6.0
+streamlit==1.69.0
+tokenizers==0.22.2
+requests==2.34.2
 typing-inspection==0.4.4
 typing_extensions==4.16.0
 tzdata==2026.5

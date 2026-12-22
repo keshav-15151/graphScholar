@@ -12,7 +12,7 @@ Build a low-cost, production-oriented GraphRAG research assistant for an SDE / A
 - Ask before introducing paid services, major dependencies, infrastructure or architectural changes. Prefer local and low-cost options.
 - Report actual test results, failures, skipped checks and remaining limitations. Never invent benchmarks or claim unrun tests passed.
 
-## Current handoff (2026-12-06)
+## PDF ingestion checkpoint (2026-12-06)
 
 - Milestones 1 through 4 are complete. The PDF ingestion implementation is in commit `b291c03` (`Add PDF ingestion with page-aware text chunking`).
 - Windows / PowerShell with Python 3.11 in `.venv`. Runtime dependencies are in `requirements.txt`; test dependencies are in `requirements-dev.txt`.
@@ -22,12 +22,12 @@ Build a low-cost, production-oriented GraphRAG research assistant for an SDE / A
 - Verification recorded at milestone approval: 32 tests passed against isolated PostgreSQL, with two dependency deprecation warnings. Coverage includes validation, rollback, CRUD, delete cascades, and a PostgreSQL primary-key sequence collision. The sequence collision logs the failing stage, SQLSTATE, and known constraint while returning a generic HTTP error. The user confirmed the Swagger retry passed; an isolated run of the same PDF returned HTTP 201 with 11 pages and 53 chunks.
 - Test setup requires an explicit dedicated PostgreSQL URL and checks its identity before writes. See README for setup and commands.
 
-## Next milestone: Neo4j integration
+## Current handoff (2026-12-23)
 
-- Inspect the repository first and propose the connectivity and schema setup before substantial edits. Discuss the local Neo4j setup and driver dependency as part of that plan.
-- Verify a configurable connection to a local Neo4j instance, then add repeatable setup for the initial constraints and indexes supported by the chosen version.
-- Keep PostgreSQL authoritative. Graph construction, synchronization, embeddings, retrieval, LLM integration, evaluation, and UI follow in later milestones.
-- Acceptance criteria: verify connectivity, confirm initial constraints and indexes, and show that rerunning setup succeeds. Use an isolated Neo4j test database and preserve the existing PostgreSQL APIs.
+- Local prototype includes manual Neo4j indexing, candidate relationship extraction, quantized MiniLM embeddings, vector/hybrid/graph search, local LLM sentence selection, and Streamlit. See README for setup, test variables and measured pilot results.
+- PostgreSQL is authoritative. Reindex after changes. Graph deletion reconciliation, author disambiguation, and automatic synchronization remain open.
+- Last native suite: 55 passed, one Starlette warning. Run `python -m backend.embeddings` before integration tests. Docker configuration was parsed only. Neo4j issued deprecation warnings for legacy search procedures.
+- Next priorities are held-out multi-paper evaluation, improved answer relevance, and Docker runtime verification. Treat the one-paper pilot as development data.
 
 ## Target architecture
 
@@ -44,7 +44,7 @@ Build a low-cost, production-oriented GraphRAG research assistant for an SDE / A
 2. PostgreSQL and paper CRUD — complete.
 3. PaperChunk model — complete.
 4. PDF ingestion and chunking — complete.
-5. Neo4j connectivity, constraints and indexes — next.
+5. Neo4j connectivity, constraints and indexes — complete.
 6. Idempotent graph construction: Paper, Chunk, Author, Concept, Method, Finding; relationships such as HAS_CHUNK, AUTHORED_BY, CITES, MENTIONS, USES, REPORTS. Only create relationships supported by evidence; retain source chunk provenance. Use stable identifiers, parameterized Cypher and explicit sync/retry behavior between PostgreSQL and Neo4j. Do not assume distributed atomicity.
 7. Local embeddings and Neo4j vector indexing; batch, cache and track model/version.
 8. Vector-only and hybrid (vector + full-text) retrieval; establish baseline first.

@@ -10,7 +10,11 @@ __pycache__/
 # Environment variables / secrets
 .env
 .env.*
-!.env.examples
+!.env.example
+*.pdf
+*.gguf
+*.onnx
+.pytest_cache/
 
 # IDE settings
 .vscode/

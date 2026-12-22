@@ -1,0 +1,6 @@
+*
+!backend/
+!backend/*.py
+!frontend.py
+!requirements.txt
+backend/__pycache__/

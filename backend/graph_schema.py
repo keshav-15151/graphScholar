@@ -7,6 +7,10 @@ from backend.graph_database import GraphConfig, verify_connection
 UNIQUE_IDS = {
     "gs_paper_id": ("Paper", "paper_id"),
     "gs_chunk_id": ("Chunk", "chunk_id"),
+    "gs_author_id": ("Author", "author_id"),
+    "gs_concept_id": ("Concept", "concept_id"),
+    "gs_method_id": ("Method", "method_id"),
+    "gs_finding_id": ("Finding", "finding_id"),
 }
 
 
@@ -24,7 +28,16 @@ def initialize_schema(driver: Driver, database: str) -> None:
             "CREATE RANGE INDEX gs_chunk_paper_id IF NOT EXISTS "
             "FOR (chunk:Chunk) ON (chunk.paper_id)", timeout=30
         )).consume()
-        for name in (*UNIQUE_IDS, "gs_chunk_paper_id"):
+        session.run(Query(
+            "CREATE FULLTEXT INDEX gs_text IF NOT EXISTS FOR (c:Chunk) ON EACH [c.content]",
+            timeout=30,
+        )).consume()
+        session.run(Query(
+            "CREATE VECTOR INDEX gs_vector IF NOT EXISTS FOR (c:Chunk) ON c.embedding "
+            "OPTIONS {indexConfig: {`vector.dimensions`: 384, `vector.similarity_function`: 'cosine'}}",
+            timeout=30,
+        )).consume()
+        for name in (*UNIQUE_IDS, "gs_chunk_paper_id", "gs_text", "gs_vector"):
             session.run(Query("CALL db.awaitIndex($name, 30)", timeout=35), name=name).consume()
 
         constraints = session.run(
@@ -60,4 +73,4 @@ if __name__ == "__main__":
             initialize_schema(driver, config.database)
     except (DriverError, Neo4jError, ValueError, OSError, RuntimeError) as error:
         raise SystemExit(f"Neo4j schema setup failed ({type(error).__name__}). Check permissions and schema definitions.") from None
-    print("Verified Paper and Chunk uniqueness constraints and the chunk paper index.")
+    print("Graph constraints and search indexes are ready.")
